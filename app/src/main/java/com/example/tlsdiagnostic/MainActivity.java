@@ -3,6 +3,7 @@ package com.example.tlsdiagnostic;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Build;
+import android.security.NetworkSecurityPolicy;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -56,18 +57,20 @@ public final class MainActivity extends Activity {
         if (!fp.isEmpty() && !fp.matches("[0-9A-F]{64}")) { fingerprint.setError("Se requieren 64 caracteres hexadecimales"); return; }
         final URL endpoint;
         try {
-            endpoint=network ? new URL(address) : null;
-            if (network && (!"https".equalsIgnoreCase(endpoint.getProtocol()) || endpoint.getHost().isEmpty() || endpoint.getUserInfo()!=null || endpoint.getQuery()!=null || endpoint.getRef()!=null)) throw new IllegalArgumentException("HTTPS sin usuario, query ni fragmento");
+            endpoint=(network || !address.isEmpty()) ? new URL(address) : null;
+            if (endpoint != null && (!"https".equalsIgnoreCase(endpoint.getProtocol()) || endpoint.getHost().isEmpty() || endpoint.getUserInfo()!=null || endpoint.getQuery()!=null || endpoint.getRef()!=null)) throw new IllegalArgumentException("HTTPS sin usuario, query ni fragmento");
         } catch(Exception e) { url.setError("URL HTTPS de pruebas sin credenciales ni query"); return; }
         busy=true; scan.setEnabled(false); test.setEnabled(false); output.setText("Ejecutando diagnóstico…");
         new Thread(()-> {
             StringBuilder report=new StringBuilder();
-            report.append("TLS Diagnostic 1.0\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
+            report.append("TLS Diagnostic 1.1\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
             report.append("Provider order: "); for(Provider provider:Security.getProviders()) report.append(provider.getName()).append(' '); report.append('\n');
             try { inspectStore(report,fp); } catch(Exception e) { report.append("AndroidCAStore error:\n"); exception(report,e); }
             try { inspectTrust(report,fp); } catch(Exception e) { report.append("TrustManager error:\n"); exception(report,e); }
+            if(endpoint != null) inspectCtPolicy(report,endpoint.getHost());
+            else report.append("CT policy: not checked (enter a test URL)\n");
             if(network) try { connect(report,endpoint); } catch(Exception e) { report.append("HTTPS FAILED:\n"); exception(report,e); }
-            runOnUiThread(()-> {output.setText(report.toString()); android.util.Log.i("TLS-Diagnostic",report.toString()); busy=false; scan.setEnabled(true); test.setEnabled(true); });
+            runOnUiThread(()-> {output.setText(report.toString()); logReport(report.toString()); busy=false; scan.setEnabled(true); test.setEnabled(true); });
         },"tls-diagnostic").start();
     }
     private static String sha256(X509Certificate c) throws Exception {
@@ -94,6 +97,28 @@ public final class MainActivity extends Activity {
             if(!fp.isEmpty()) r.append("Fingerprint in acceptedIssuers: ").append(matches).append('\n');
         }
         r.append("Note: acceptedIssuers is diagnostic, not proof of domain-specific trust.\n");
+    }
+    // Public, read-only Android API (introduced in API 36).
+    // Query this process's effective policy for exactly the requested host.
+    private static void inspectCtPolicy(StringBuilder r,String hostname) {
+        r.append("CT hostname: ").append(hostname).append('\n');
+        try {
+            boolean required=NetworkSecurityPolicy.getInstance()
+                    .isCertificateTransparencyVerificationRequired(hostname);
+            r.append("CT verification required: ").append(required).append('\n');
+            r.append("CT policy source: Android NetworkSecurityPolicy\n");
+        } catch (RuntimeException | LinkageError e) {
+            r.append("CT verification required: unknown\n");
+            exception(r,e);
+        }
+    }
+    // Avoid Android's per-entry log size limit truncating exception chains.
+    private static void logReport(String report) {
+        for(String line:report.split("\\n",-1)) {
+            for(int offset=0;offset<line.length();offset+=1000) {
+                android.util.Log.i("TLS-Diagnostic",line.substring(offset,Math.min(offset+1000,line.length())));
+            }
+        }
     }
     private static void connect(StringBuilder r,URL endpoint) throws Exception {
         r.append("HTTPS test: ").append(endpoint.getHost()).append('\n');

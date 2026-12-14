@@ -30,3 +30,9 @@ Alternativamente, subir el contenido a un repositorio GitHub independiente y usa
 Un alias system: confirma enumeración del almacén; un alias user: confirma presencia como CA de usuario. acceptedIssuers no garantiza confianza por dominio. Un código HTTP incluso 4xx/5xx confirma que la conexión TLS se estableció; la cadena mostrada permite comprobar su emisor. No interpretar éxito si no se probó la cadena de laboratorio prevista. Si A funciona, B falla explícitamente por CT y C funciona, es evidencia de CT para esta prueba; sin una excepción específica no es concluyente. Si A/B fallan por trust anchor y C funciona, investigar reconocimiento del almacén de sistema. Si todas funcionan, no extrapolar a políticas TLS de otras apps. Si todas fallan, verificar URL, cadena, red y proxy del laboratorio.
 
 Referencias: https://developer.android.com/privacy-and-security/security-config ; https://developer.android.com/build/releases/agp-9-1-0-release-notes
+
+## Diagnóstico CT (v1.1)
+
+Introduce la URL HTTPS de tu servidor de laboratorio y pulsa Inspeccionar almacén para consultar la política efectiva de CT sin conexión, o Inspeccionar y probar HTTPS para registrar también el resultado TLS. El informe incluye `CT hostname` y `CT verification required: true/false/unknown`, obtenidos de la API pública `NetworkSecurityPolicy.isCertificateTransparencyVerificationRequired(hostname)` (API 36+). No se modifica la política de seguridad ni el TrustManager. Un error de consulta se registra como unknown, nunca como false. Compara el mismo dominio, cadena y configuración de red en A/B/C. La política requerida no demuestra por sí sola que un fallo TLS concreto se deba a CT. Los registros se emiten por líneas para evitar truncar excepciones largas en logcat.
+
+Referencia: https://developer.android.com/reference/android/security/NetworkSecurityPolicy
