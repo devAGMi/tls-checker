@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.example.tlsdiagnostic'
+    compileSdk 37
+    defaultConfig {
+        applicationId 'com.example.tlsdiagnostic'
+        minSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    flavorDimensions += 'policy'
+    productFlavors {
+        api36 { dimension 'policy'; applicationIdSuffix '.api36'; targetSdk 36; manifestPlaceholders = [appLabel:'TLS Test A - API 36'] }
+        api37 { dimension 'policy'; applicationIdSuffix '.api37'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test B - API 37'] }
+        debugCa { dimension 'policy'; applicationIdSuffix '.debugca'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test C - Debug CA'] }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
