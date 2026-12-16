@@ -50,8 +50,9 @@ jobs:
       - name: Test SCT parser on JVM
         run: |
           mkdir -p "$RUNNER_TEMP/sct-tests"
-          javac -d "$RUNNER_TEMP/sct-tests" app/src/main/java/com/example/tlsdiagnostic/SctInspector.java app/src/test/java/com/example/tlsdiagnostic/SctInspectorTest.java
+          javac -d "$RUNNER_TEMP/sct-tests" app/src/main/java/com/example/tlsdiagnostic/SctInspector.java app/src/test/java/com/example/tlsdiagnostic/SctInspectorTest.java app/src/main/java/com/example/tlsdiagnostic/SctVerifier.java app/src/test/java/com/example/tlsdiagnostic/SctVerifierTest.java
           java -cp "$RUNNER_TEMP/sct-tests" com.example.tlsdiagnostic.SctInspectorTest
+          java -cp "$RUNNER_TEMP/sct-tests" com.example.tlsdiagnostic.SctVerifierTest
       - name: Build APKs
         run: gradle --no-daemon --stacktrace :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug
       - name: Verify APK target SDKs

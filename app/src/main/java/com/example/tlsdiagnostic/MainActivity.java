@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         busy=true; scan.setEnabled(false); test.setEnabled(false); output.setText("Ejecutando diagnóstico…");
         new Thread(()-> {
             StringBuilder report=new StringBuilder();
-            report.append("TLS Diagnostic 1.3\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
+            report.append("TLS Diagnostic 1.4\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
             report.append("Local network permission: ").append(lanPermissionStatus()).append('\n');
             report.append("Provider order: "); for(Provider provider:Security.getProviders()) report.append(provider.getName()).append(' '); report.append('\n');
             try { inspectStore(report,fp); } catch(Exception e) { report.append("AndroidCAStore error:\n"); exception(report,e); }
@@ -159,7 +159,7 @@ public final class MainActivity extends Activity {
             }
         }
     }
-    private static void connect(StringBuilder r,URL endpoint) throws Exception {
+    private void connect(StringBuilder r,URL endpoint) throws Exception {
         r.append("HTTPS test: ").append(endpoint.getHost()).append('\n');
         try {
             ProxySelector selector = ProxySelector.getDefault();
@@ -178,6 +178,7 @@ public final class MainActivity extends Activity {
             for(Certificate cert:peerChain) if(cert instanceof X509Certificate) { X509Certificate x=(X509Certificate)cert; r.append("Peer subject: ").append(x.getSubjectX500Principal()).append("\nPeer issuer: ").append(x.getIssuerX500Principal()).append("\nPeer SHA256: ").append(sha256(x)).append('\n'); }
             if (peerChain.length > 0 && peerChain[0] instanceof X509Certificate) {
                 SctInspector.appendReport(r, (X509Certificate)peerChain[0]);
+                CtPublicLogs.appendReport(this, r, peerChain);
             } else r.append("Embedded SCT status: leaf unavailable\n");
         } finally { conn.disconnect(); }
     }

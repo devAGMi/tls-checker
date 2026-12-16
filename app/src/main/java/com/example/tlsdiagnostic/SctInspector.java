@@ -17,7 +17,7 @@ public final class SctInspector {
 
     public record Entry(int version, String logId, long timestamp,
                         int extensionLength, int hashAlgorithm,
-                        int signatureAlgorithm, int signatureLength) {}
+                        int signatureAlgorithm, int signatureLength, byte[] extensions, byte[] signatureBytes) {}
 
     // X509Certificate.getExtensionValue returns an outer DER OCTET STRING;
     // RFC 6962 section 3.3 specifies another OCTET STRING inside.
@@ -59,26 +59,26 @@ public final class SctInspector {
             DataInputStream sct = new DataInputStream(new ByteArrayInputStream(readExact(list, size)));
             int version = sct.readUnsignedByte();
             if (version != 0) {
-                entries.add(new Entry(version, null, 0, 0, -1, -1, 0));
+                entries.add(new Entry(version, null, 0, 0, -1, -1, 0, new byte[0], new byte[0]));
                 continue;
             }
             String logId = hex(readExact(sct, 32));
             long timestamp = sct.readLong();
             if (timestamp < 0) throw new IOException("Timestamp outside supported range");
             int extLength = sct.readUnsignedShort();
-            readExact(sct, extLength);
+            byte[] extensions = readExact(sct, extLength);
             int hash = sct.readUnsignedByte();
             int signature = sct.readUnsignedByte();
             int sigLength = sct.readUnsignedShort();
             if (sigLength == 0) throw new IOException("Empty SCT signature");
-            readExact(sct, sigLength);
+            byte[] signatureBytes = readExact(sct, sigLength);
             if (sct.available() != 0) throw new IOException("Trailing SCT data");
-            entries.add(new Entry(version, logId, timestamp, extLength, hash, signature, sigLength));
+            entries.add(new Entry(version, logId, timestamp, extLength, hash, signature, sigLength, extensions, signatureBytes));
         }
         return List.copyOf(entries);
     }
 
-    private static String hex(byte[] value) {
+    static String hex(byte[] value) {
         char[] digits = "0123456789ABCDEF".toCharArray();
         char[] result = new char[value.length * 2];
         for (int i = 0; i < value.length; i++) {

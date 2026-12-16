@@ -50,3 +50,9 @@ Después de una conexión HTTPS validada por Android, se inspecciona la extensi�
 Prueba de interoperabilidad reportada el 16 de diciembre de 2026: servidor de laboratorio con certificado público y dos SCT embebidos, Android 17 targetSdk 37, CT requerida, HTTP 200 directo y mediante Charles 5.2.2; el propietario confirmó contenido HTTP visible en el proxy. Para repetir, comparar fingerprint de hoja y metadatos SCT entre ambas rutas con el mismo servidor propio. El éxito de TLS no certifica por separado cada SCT ni prueba inclusión en un registro.
 
 Referencia: https://www.rfc-editor.org/rfc/rfc6962#section-3.3
+
+## Verificación independiente de SCT (v1.4)
+
+La aplicación incluye una copia de metadatos y claves públicas de la lista Chromium (versión 101.0, 2026-12-15T13:42:09Z, blob e65121f3281d8e11799b6e7cae937bcff5ce1dd8); incluye logs clásicos y tiled. El archivo se usa únicamente para análisis offline después de TLS autenticado, no como almacén de confianza Android. Se comprueba el Log ID contra SHA-256 de SPKI, el emisor de la hoja, y la firma v1 RFC 6962 sobre el TBSCertificate reconstruido sin la extensión SCT y el hash SPKI del emisor. Se admiten SHA-256/ECDSA y SHA-256/RSA. No se realizan pruebas de inclusión, evaluación de vigencia/estado del log, ni reemplazo de la política CT de Android. Una firma válida no demuestra inclusión ni cumplimiento de CT. La lista es una instantánea y puede quedar obsoleta; un log ausente se informa como UNKNOWN_LOG. No se comprueban SCT de OCSP/TLS ni casos especiales de emisores no disponibles. Las pruebas JVM son estructurales; la verificación de firmas reales debe contrastarse con el certificado del laboratorio.
+
+Fuente: https://github.com/chromium/chromium/blob/main/components/certificate_transparency/data/log_list.json
