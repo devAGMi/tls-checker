@@ -42,3 +42,11 @@ Referencia: https://developer.android.com/reference/android/security/NetworkSecu
 Android 17 requiere el permiso de ejecución ACCESS_LOCAL_NETWORK para aplicaciones con targetSdk 37 que acceden directamente a la LAN. Las variantes B y C muestran un botón para solicitarlo voluntariamente; la variante A no lo solicita. Concede el permiso si vas a probar tu servidor local. El informe registra el estado del permiso, la selección del proxy y, si TLS se establece, si la conexión usa proxy. No se modifican la política CT, la validación de certificados ni el hostname verifier.
 
 Referencia: https://developer.android.com/privacy-and-security/local-network-permission
+
+## Inspector de SCT (v1.3)
+
+Después de una conexión HTTPS validada por Android, se inspecciona la extensión SCT del certificado hoja (OID 1.3.6.1.4.1.11129.2.4.2, RFC 6962 §3.3). Se muestran cantidad, versiones, log IDs distintos, timestamps UTC, algoritmos y tamaños. La aplicación no verifica independientemente las firmas SCT ni consulta registros; tampoco inspecciona SCT entregados por OCSP o extensiones TLS. La ausencia de SCT embebidos no implica ausencia de evidencia CT. Los fallos de análisis se distinguen de un fallo TLS. En una conexión TLS rechazada no se inspecciona una cadena no autenticada. No se cambian las políticas de confianza.
+
+Prueba de interoperabilidad reportada el 16 de diciembre de 2026: servidor de laboratorio con certificado público y dos SCT embebidos, Android 17 targetSdk 37, CT requerida, HTTP 200 directo y mediante Charles 5.2.2; el propietario confirmó contenido HTTP visible en el proxy. Para repetir, comparar fingerprint de hoja y metadatos SCT entre ambas rutas con el mismo servidor propio. El éxito de TLS no certifica por separado cada SCT ni prueba inclusión en un registro.
+
+Referencia: https://www.rfc-editor.org/rfc/rfc6962#section-3.3
