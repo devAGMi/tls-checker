@@ -36,3 +36,9 @@ Referencias: https://developer.android.com/privacy-and-security/security-config 
 Introduce la URL HTTPS de tu servidor de laboratorio y pulsa Inspeccionar almacén para consultar la política efectiva de CT sin conexión, o Inspeccionar y probar HTTPS para registrar también el resultado TLS. El informe incluye `CT hostname` y `CT verification required: true/false/unknown`, obtenidos de la API pública `NetworkSecurityPolicy.isCertificateTransparencyVerificationRequired(hostname)` (API 36+). No se modifica la política de seguridad ni el TrustManager. Un error de consulta se registra como unknown, nunca como false. Compara el mismo dominio, cadena y configuración de red en A/B/C. La política requerida no demuestra por sí sola que un fallo TLS concreto se deba a CT. Los registros se emiten por líneas para evitar truncar excepciones largas en logcat.
 
 Referencia: https://developer.android.com/reference/android/security/NetworkSecurityPolicy
+
+## Acceso a red local (v1.2)
+
+Android 17 requiere el permiso de ejecución ACCESS_LOCAL_NETWORK para aplicaciones con targetSdk 37 que acceden directamente a la LAN. Las variantes B y C muestran un botón para solicitarlo voluntariamente; la variante A no lo solicita. Concede el permiso si vas a probar tu servidor local. El informe registra el estado del permiso, la selección del proxy y, si TLS se establece, si la conexión usa proxy. No se modifican la política CT, la validación de certificados ni el hostname verifier.
+
+Referencia: https://developer.android.com/privacy-and-security/local-network-permission

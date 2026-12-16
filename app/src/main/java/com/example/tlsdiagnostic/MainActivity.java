@@ -8,6 +8,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.View;
@@ -26,6 +27,9 @@ public final class MainActivity extends Activity {
     private TextView output;
     private Button scan, test;
     private boolean busy;
+    private static final String LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
+    private static final int REQUEST_LOCAL_NETWORK = 37;
+    private Button lan;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
@@ -42,6 +46,16 @@ public final class MainActivity extends Activity {
         fingerprint = new EditText(this); fingerprint.setSingleLine(true); fingerprint.setHint("Fingerprint SHA-256 de la CA (opcional)"); fingerprint.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); root.addView(fingerprint);
         scan = new Button(this); scan.setText("Inspeccionar almacén"); root.addView(scan);
         test = new Button(this); test.setText("Inspeccionar y probar HTTPS"); root.addView(test);
+        if (requiresLocalNetworkPermission()) {
+            lan = new Button(this);
+            root.addView(lan);
+            lan.setOnClickListener(v -> {
+                if (checkSelfPermission(LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{LOCAL_NETWORK}, REQUEST_LOCAL_NETWORK);
+                }
+            });
+            refreshLanButton();
+        }
         Button copy = new Button(this); copy.setText("Copiar informe"); root.addView(copy);
         output = new TextView(this); output.setTextIsSelectable(true); output.setTypeface(Typeface.MONOSPACE); output.setTextSize(12);
         ScrollView scroll = new ScrollView(this); scroll.addView(output); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -49,6 +63,30 @@ public final class MainActivity extends Activity {
         scan.setOnClickListener(v -> run(false)); test.setOnClickListener(v -> run(true));
         copy.setOnClickListener(v -> { ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE); cm.setPrimaryClip(ClipData.newPlainText("TLS diagnostic",output.getText())); });
         output.setText("Introduce el fingerprint X.509 para buscar tu CA. La inspección no realiza conexiones de red.");
+    }
+    private boolean requiresLocalNetworkPermission() {
+        return Build.VERSION.SDK_INT >= 37 && getApplicationInfo().targetSdkVersion >= 37;
+    }
+    private String lanPermissionStatus() {
+        if (!requiresLocalNetworkPermission()) return "not required for this OS/target";
+        return checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED ? "granted" : "denied";
+    }
+    private void refreshLanButton() {
+        if (lan == null) return;
+        boolean granted = checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
+        lan.setText(granted ? "Red local: permiso concedido" : "Conceder permiso de red local");
+        lan.setEnabled(!granted);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        refreshLanButton();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_LOCAL_NETWORK) {
+            refreshLanButton();
+            Toast.makeText(this, "Permiso de red local: " + lanPermissionStatus(), Toast.LENGTH_LONG).show();
+        }
     }
     private void run(boolean network) {
         if (busy) return;
@@ -63,7 +101,8 @@ public final class MainActivity extends Activity {
         busy=true; scan.setEnabled(false); test.setEnabled(false); output.setText("Ejecutando diagnóstico…");
         new Thread(()-> {
             StringBuilder report=new StringBuilder();
-            report.append("TLS Diagnostic 1.1\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
+            report.append("TLS Diagnostic 1.2\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
+            report.append("Local network permission: ").append(lanPermissionStatus()).append('\n');
             report.append("Provider order: "); for(Provider provider:Security.getProviders()) report.append(provider.getName()).append(' '); report.append('\n');
             try { inspectStore(report,fp); } catch(Exception e) { report.append("AndroidCAStore error:\n"); exception(report,e); }
             try { inspectTrust(report,fp); } catch(Exception e) { report.append("TrustManager error:\n"); exception(report,e); }
@@ -122,11 +161,18 @@ public final class MainActivity extends Activity {
     }
     private static void connect(StringBuilder r,URL endpoint) throws Exception {
         r.append("HTTPS test: ").append(endpoint.getHost()).append('\n');
+        try {
+            ProxySelector selector = ProxySelector.getDefault();
+            r.append("Proxy selector: ").append(selector == null ? "none" : selector.select(endpoint.toURI())).append('\n');
+        } catch (Exception e) {
+            r.append("Proxy selector: unknown (").append(e.getClass().getSimpleName()).append(")\n");
+        }
         HttpsURLConnection conn=(HttpsURLConnection)endpoint.openConnection();
         try {
             conn.setInstanceFollowRedirects(false); conn.setConnectTimeout(15000); conn.setReadTimeout(15000); conn.setUseCaches(false); conn.setRequestMethod("GET");
             // Default platform SSL socket factory and hostname verifier are retained.
             int code=conn.getResponseCode(); r.append("HTTPS SUCCESS; HTTP status=").append(code).append('\n');
+            r.append("HTTPS using proxy: ").append(conn.usingProxy()).append('\n');
             r.append("Cipher suite: ").append(conn.getCipherSuite()).append('\n');
             for(Certificate cert:conn.getServerCertificates()) if(cert instanceof X509Certificate) { X509Certificate x=(X509Certificate)cert; r.append("Peer subject: ").append(x.getSubjectX500Principal()).append("\nPeer issuer: ").append(x.getIssuerX500Principal()).append("\nPeer SHA256: ").append(sha256(x)).append('\n'); }
         } finally { conn.disconnect(); }
