@@ -56,3 +56,31 @@ Referencia: https://www.rfc-editor.org/rfc/rfc6962#section-3.3
 La aplicación incluye una copia de metadatos y claves públicas de la lista Chromium (versión 101.0, 2026-12-15T13:42:09Z, blob e65121f3281d8e11799b6e7cae937bcff5ce1dd8); incluye logs clásicos y tiled. El archivo se usa únicamente para análisis offline después de TLS autenticado, no como almacén de confianza Android. Se comprueba el Log ID contra SHA-256 de SPKI, el emisor de la hoja, y la firma v1 RFC 6962 sobre el TBSCertificate reconstruido sin la extensión SCT y el hash SPKI del emisor. Se admiten SHA-256/ECDSA y SHA-256/RSA. No se realizan pruebas de inclusión, evaluación de vigencia/estado del log, ni reemplazo de la política CT de Android. Una firma válida no demuestra inclusión ni cumplimiento de CT. La lista es una instantánea y puede quedar obsoleta; un log ausente se informa como UNKNOWN_LOG. No se comprueban SCT de OCSP/TLS ni casos especiales de emisores no disponibles. Las pruebas JVM son estructurales; la verificación de firmas reales debe contrastarse con el certificado del laboratorio.
 
 Fuente: https://github.com/chromium/chromium/blob/main/components/certificate_transparency/data/log_list.json
+
+## Comparación controlada en Android 17 (2026-12-18)
+
+Resultados reportados por el propietario en el mismo servidor HTTPS de laboratorio, usando TLS Diagnostic 1.4 y Charles 5.2.2:
+
+| Caso | CT requerida | HTTPS | SCT embebidos | Firmas independientes |
+|---|---|---|---|---|
+| API37, acceso directo | Sí | HTTP 200 | 2 | Ambas válidas |
+| API37, proxy con certificado público personalizado | Sí | HTTP 200 | 2 | Ambas válidas |
+| API37, proxy con CA habitual | Sí | Handshake rechazado | No inspeccionados | No verificadas |
+| DebugCA, proxy con CA habitual | No | HTTP 200 | 2 | Ambas inválidas |
+
+En los primeros dos casos la huella de la hoja y las de la cadena coincidieron. En el último caso cambió la huella de la hoja y la cadena terminó en la CA del proxy; se mantuvieron los identificadores de log y timestamps de los SCT originales, aunque sus firmas ya no verificaron. No se compararon byte por byte las firmas SCT completas. Esto es coherente con RFC 6962: la evidencia SCT de un precertificado está vinculada al contenido certificado y a la clave del emisor. Su presencia no basta para demostrar validez.
+
+La excepción genérica de trust anchor no identifica por sí sola el motivo del rechazo. Comparar la política efectiva y la cadena junto a la matriz de controles aporta evidencia de la intervención de CT, pero no equivale a disponer de una traza interna del verificador Android. Las pruebas independientes de inclusión y consistencia de Willow realizadas fuera de Android fueron válidas; Geomys quedó pendiente por HTTP 429. No confundir estas auditorías con la evaluación de la política CT realizada por Android.
+
+### Opciones para depuración de aplicaciones propias
+
+- Dominio propio con certificado público válido y certificado personalizado del servidor en el proxy: conserva la validación CT, según el resultado anterior. Utilizar únicamente claves privadas de servidores de prueba propios o autorizados; protegerlas y no distribuirlas.
+- Aplicación propia de desarrollo con CA de laboratorio: usar Network Security Configuration y limitar la CA a un dominio concreto, solo en recursos de la variante debug. Android documenta que los certificados de confianza privados pueden estar exentos de CT; la comprobación de cadena y nombre del host sigue siendo necesaria. Mantener la política de producción y probar que otros dominios conservan su política CT predeterminada.
+- Tráfico fuera del alcance autorizado: mantener el cifrado TLS y no modificar los registros CT ni las políticas de confianza del sistema.
+
+HTTP Toolkit describe un enfoque diferente, que añade autoridades de registro privadas a la política de confianza del dispositivo y genera evidencia SCT para sus certificados de prueba. No es equivalente a cargar un P12 ni a copiar la extensión original. No se implementa esa modificación en TLS Diagnostic, ni se ha demostrado compatibilidad general de Charles 5.2.2 con ese mecanismo.
+
+Referencias:
+- https://www.rfc-editor.org/rfc/rfc6962
+- https://developer.android.com/privacy-and-security/security-config
+- https://httptoolkit.com/blog/android-17-certificate-transparency/
