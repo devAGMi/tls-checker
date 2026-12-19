@@ -1,0 +1,2 @@
+cryptography>=45,<52
+certifi>=2025.1.31

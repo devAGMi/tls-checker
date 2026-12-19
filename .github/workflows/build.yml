@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'app/**'
+      - 'tools/**'
       - '*.gradle'
       - 'gradle.properties'
       - '.github/workflows/build.yml'
@@ -53,13 +54,20 @@ jobs:
           javac -d "$RUNNER_TEMP/sct-tests" app/src/main/java/com/example/tlsdiagnostic/SctInspector.java app/src/test/java/com/example/tlsdiagnostic/SctInspectorTest.java app/src/main/java/com/example/tlsdiagnostic/SctVerifier.java app/src/test/java/com/example/tlsdiagnostic/SctVerifierTest.java
           java -cp "$RUNNER_TEMP/sct-tests" com.example.tlsdiagnostic.SctInspectorTest
           java -cp "$RUNNER_TEMP/sct-tests" com.example.tlsdiagnostic.SctVerifierTest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test offline PKCS12 exporter
+        run: |
+          python -m pip install -r tools/requirements.txt
+          python -m unittest discover -s tools -v
       - name: Build APKs
-        run: gradle --no-daemon --stacktrace :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug
+        run: gradle --no-daemon --stacktrace :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug :app:assembleOkhttp37Debug
       - name: Verify APK target SDKs
         shell: bash
         run: |
           set -euo pipefail
-          for flavor in api36 api37 debugCa; do
+          for flavor in api36 api37 debugCa okhttp37; do
             expected=37
             if [[ "$flavor" == api36 ]]; then expected=36; fi
             mapfile -t apks < <(find "app/build/outputs/apk/$flavor/debug" -name '*.apk' -type f)

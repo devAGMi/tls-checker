@@ -101,14 +101,17 @@ public final class MainActivity extends Activity {
         busy=true; scan.setEnabled(false); test.setEnabled(false); output.setText("Ejecutando diagnóstico…");
         new Thread(()-> {
             StringBuilder report=new StringBuilder();
-            report.append("TLS Diagnostic 1.4\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
+            report.append("TLS Diagnostic 1.5\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
             report.append("Local network permission: ").append(lanPermissionStatus()).append('\n');
             report.append("Provider order: "); for(Provider provider:Security.getProviders()) report.append(provider.getName()).append(' '); report.append('\n');
             try { inspectStore(report,fp); } catch(Exception e) { report.append("AndroidCAStore error:\n"); exception(report,e); }
             try { inspectTrust(report,fp); } catch(Exception e) { report.append("TrustManager error:\n"); exception(report,e); }
             if(endpoint != null) inspectCtPolicy(report,endpoint.getHost());
             else report.append("CT policy: not checked (enter a test URL)\n");
-            if(network) try { connect(report,endpoint); } catch(Exception e) { report.append("HTTPS FAILED:\n"); exception(report,e); }
+            if(network) try {
+                if (getPackageName().endsWith(".okhttp37")) OkHttpProbe.connect(this, report, endpoint);
+                else { report.append("HTTP client: HttpsURLConnection\n"); connect(report,endpoint); }
+            } catch(Exception e) { report.append("HTTPS FAILED:\n"); exception(report,e); }
             runOnUiThread(()-> {output.setText(report.toString()); logReport(report.toString()); busy=false; scan.setEnabled(true); test.setEnabled(true); });
         },"tls-diagnostic").start();
     }

@@ -1,12 +1,13 @@
 # TLS Diagnostic — Android 16/17
 
-Proyecto independiente, sin root ni cambios del almacén del sistema. Usa HttpsURLConnection y el TrustManager predeterminado. Solo para servidores HTTPS de prueba propios o autorizados, sin credenciales. No sigue redirecciones, no lee el cuerpo de la respuesta y no instala certificados. Las tres variantes son aplicaciones independientes.
+Proyecto independiente, sin root ni cambios del almacén del sistema. Usa HttpsURLConnection (A/B/C) u OkHttp (D) con la validación TLS predeterminada. Solo para servidores HTTPS de prueba propios o autorizados, sin credenciales. No sigue redirecciones, no lee el cuerpo de la respuesta y no instala certificados. Las cuatro variantes son aplicaciones independientes.
 
 | Variante | Paquete | targetSdk | Política |
 |---|---|---:|---|
 | A | com.example.tlsdiagnostic.api36 | 36 | Predeterminada |
 | B | com.example.tlsdiagnostic.api37 | 37 | Predeterminada |
 | C | com.example.tlsdiagnostic.debugca | 37 | Predeterminada + CA de usuario en debug-overrides (solo compilación debug) |
+| D | com.example.tlsdiagnostic.okhttp37 | 37 | Predeterminada (OkHttp 5.3.2) |
 
 C está diseñada como control de laboratorio, no para distribución. Confía en las CA instaladas como usuario exclusivamente dentro de esta aplicación de depuración; desinstálala al terminar. Ninguna variante desactiva la comprobación de nombre de host ni usa un TrustManager permisivo.
 
@@ -15,14 +16,14 @@ C está diseñada como control de laboratorio, no para distribución. Confía en
 Instalar Android Studio compatible con API 37 (Panda 3 o superior), SDK Platform 37, JDK 17 y Gradle 9.3.1. El proyecto usa AGP 9.1.1. No incluye el binario del Gradle Wrapper. Abrir la carpeta que contiene settings.gradle en Android Studio y seleccionar una distribución local Gradle 9.3.1 o instalar Gradle y ejecutar desde la raíz:
 
 ```
-gradle :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug
+gradle :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug :app:assembleOkhttp37Debug
 ```
 
 Alternativamente, subir el contenido a un repositorio GitHub independiente y usar Actions > Build diagnostic APKs > Run workflow. Descargar el artifact tls-diagnostic-apks. No requiere credenciales adicionales. Los APK quedan en app/build/outputs/apk/<flavor>/debug/. No se ha compilado ni ejecutado este proyecto en el entorno de generación.
 
 ## Probar
 
-1. Mantener instalado el certificado de usuario para la variante C. No conceder root a las aplicaciones de prueba. Utilizar la misma red y servidor controlado en las tres variantes.
+1. Mantener instalado el certificado de usuario para la variante C. No conceder root a las aplicaciones de prueba. Utilizar la misma red y servidor controlado en las cuatro variantes.
 2. En cada app introducir el fingerprint SHA-256 X.509 de la CA, sin modificar su contenido (se aceptan dos puntos). Pulsar Inspeccionar almacén y copiar informe.
 3. Usar una URL HTTPS de prueba sin credenciales, parámetros ni fragmento. Primero comprobar la conexión normal, después la configuración de laboratorio autorizada. Usar el mismo host no localhost para comparar CT; Android 17 tiene reglas especiales para localhost.
 4. Pulsar Inspeccionar y probar HTTPS. Copiar el informe o consultar `adb logcat -d -s TLS-Diagnostic:I`.
@@ -39,7 +40,7 @@ Referencia: https://developer.android.com/reference/android/security/NetworkSecu
 
 ## Acceso a red local (v1.2)
 
-Android 17 requiere el permiso de ejecución ACCESS_LOCAL_NETWORK para aplicaciones con targetSdk 37 que acceden directamente a la LAN. Las variantes B y C muestran un botón para solicitarlo voluntariamente; la variante A no lo solicita. Concede el permiso si vas a probar tu servidor local. El informe registra el estado del permiso, la selección del proxy y, si TLS se establece, si la conexión usa proxy. No se modifican la política CT, la validación de certificados ni el hostname verifier.
+Android 17 requiere el permiso de ejecución ACCESS_LOCAL_NETWORK para aplicaciones con targetSdk 37 que acceden directamente a la LAN. Las variantes B, C y D muestran un botón para solicitarlo voluntariamente; la variante A no lo solicita. Concede el permiso si vas a probar tu servidor local. El informe registra el estado del permiso, la selección del proxy y, si TLS se establece, si la conexión usa proxy. No se modifican la política CT, la validación de certificados ni el hostname verifier.
 
 Referencia: https://developer.android.com/privacy-and-security/local-network-permission
 
@@ -84,3 +85,33 @@ Referencias:
 - https://www.rfc-editor.org/rfc/rfc6962
 - https://developer.android.com/privacy-and-security/security-config
 - https://httptoolkit.com/blog/android-17-certificate-transparency/
+
+
+## Exportador externo y prueba OkHttp (v1.5)
+
+El exportador offline usa el certificado hoja, la clave privada existente y los intermediarios de un dominio propio o autorizado. No genera certificados nuevos, no copia firmas SCT a otras hojas, no instala CA ni modifica el almacén de Android. Funciona con Python 3.12 y dependencias declaradas. Usa certifi/Mozilla como referencia local (no equivale al almacén de Android); valida cadena, nombre, vigencia, clave y las firmas SCT de la instantánea pública incluida en el repo. El perfil de exportación exige dos firmas válidas de operadores distintos y rechaza SCT no verificables; esto es un control de laboratorio conservador, no una evaluación completa de la política CT, estado de logs, revocación o inclusión. La instantánea puede quedar obsoleta y no se actualiza por red.
+
+Desde la raíz del clon en PowerShell:
+
+```powershell
+py -3 -m pip install -r tools/requirements.txt
+$dir = "C:\TLS-Lab\certificates-ct"
+$hostName = "mi-dominio-de-prueba.example"
+$cert = "$dir\$hostName-crt.pem"
+$key = "$dir\$hostName-key.pem"
+$chain = "$dir\$hostName-chain-only.pem"
+
+py -3 tools/charles_p12.py --hostname $hostName --cert $cert --key $key --chain $chain --check-only
+py -3 tools/charles_p12.py --hostname $hostName --cert $cert --key $key --chain $chain --output "$dir\$hostName-charles.p12"
+```
+
+Sustituye el nombre por tu dominio real y usa los nombres de archivo ya exportados por ACME. Introduce la contraseña PKCS#12 interactivamente: nunca la incluyas en la línea de comandos. No subas claves, contraseñas o P12 al repositorio. El archivo contiene la clave privada: guárdalo localmente con acceso restringido. El exportador no sobrescribe archivos y comprueba el P12 después de serializarlo. Si una CA pública recién incorporada no está en certifi o el snapshot no contiene sus logs, no fuerces la exportación: actualiza fuentes confiables y vuelve a verificar.
+
+La variante D conserva la política predeterminada de API 37 y usa OkHttp sin TrustManager, SSLContext, hostname verifier ni proxy personalizados. Registra la ruta proxy realmente utilizada, protocolo HTTP, TLS, huellas de cadena y SCT. Solo se realiza un GET de laboratorio sin credenciales ni redirecciones y no se lee el contenido. Una conexión rechazada no expone una cadena no autenticada. OkHttp puede devolver una cadena construida/limpiada distinta de la presentada literalmente por el servidor; comparar principalmente la huella hoja e intermediario emisor.
+
+1. Instala el APK okhttp37 de GitHub Actions. Concede permiso de red local para tu servidor de prueba si Android lo solicita.
+2. Prueba la URL que funcionó en B sin proxy. Espera CT requerida, HTTP 200, hoja y SCT válidos.
+3. Importa el P12 nuevo del mismo dominio en Charles y prueba la misma URL con SSL Proxying limitado al dominio propio. Verifica CT requerida, uso del proxy, huella de hoja idéntica, SCT válidos y contenido HTTP visible en Charles.
+4. Control negativo opcional: retira temporalmente la asociación P12 solo para ese dominio, conserva SSL Proxying y comprueba el rechazo esperado en D. Restaura la asociación al terminar.
+
+Pruebas locales del exportador: `python -m unittest discover -s tools -v`. No generan evidencias CT utilizables ni usan claves reales. La compilación Android y la ejecución en el dispositivo deben confirmarse en CI y en el laboratorio respectivamente.
