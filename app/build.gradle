@@ -5,15 +5,16 @@ android {
     defaultConfig {
         applicationId 'com.example.tlsdiagnostic'
         minSdk 36
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
     flavorDimensions += 'policy'
     productFlavors {
-        api36 { dimension 'policy'; applicationIdSuffix '.api36'; targetSdk 36; manifestPlaceholders = [appLabel:'TLS Test A - API 36'] }
-        api37 { dimension 'policy'; applicationIdSuffix '.api37'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test B - API 37'] }
-        okhttp37 { dimension 'policy'; applicationIdSuffix '.okhttp37'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test D - OkHttp 37'] }
-        debugCa { dimension 'policy'; applicationIdSuffix '.debugca'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test C - Debug CA'] }
+        api36 { dimension 'policy'; applicationIdSuffix '.api36'; targetSdk 36; manifestPlaceholders = [appLabel:'TLS Test A - API 36', launcherActivity:'.MainActivity'] }
+        api37 { dimension 'policy'; applicationIdSuffix '.api37'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test B - API 37', launcherActivity:'.MainActivity'] }
+        okhttp37 { dimension 'policy'; applicationIdSuffix '.okhttp37'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test D - OkHttp 37', launcherActivity:'.MainActivity'] }
+        webview37 { dimension 'policy'; applicationIdSuffix '.webview37'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test E - WebView 37', launcherActivity:'.WebViewActivity'] }
+        debugCa { dimension 'policy'; applicationIdSuffix '.debugca'; targetSdk 37; manifestPlaceholders = [appLabel:'TLS Test C - Debug CA', launcherActivity:'.MainActivity'] }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

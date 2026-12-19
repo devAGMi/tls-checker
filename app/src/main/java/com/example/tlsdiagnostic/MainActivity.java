@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         busy=true; scan.setEnabled(false); test.setEnabled(false); output.setText("Ejecutando diagnóstico…");
         new Thread(()-> {
             StringBuilder report=new StringBuilder();
-            report.append("TLS Diagnostic 1.5\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
+            report.append("TLS Diagnostic 1.6\n").append("Package: ").append(getPackageName()).append('\n').append("Android: ").append(Build.VERSION.RELEASE).append(" SDK=").append(Build.VERSION.SDK_INT).append(" targetSdk=").append(getApplicationInfo().targetSdkVersion).append('\n').append("Debuggable: ").append((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0).append('\n').append("PID: ").append(android.os.Process.myPid()).append('\n');
             report.append("Local network permission: ").append(lanPermissionStatus()).append('\n');
             report.append("Provider order: "); for(Provider provider:Security.getProviders()) report.append(provider.getName()).append(' '); report.append('\n');
             try { inspectStore(report,fp); } catch(Exception e) { report.append("AndroidCAStore error:\n"); exception(report,e); }

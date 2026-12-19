@@ -54,6 +54,11 @@ jobs:
           javac -d "$RUNNER_TEMP/sct-tests" app/src/main/java/com/example/tlsdiagnostic/SctInspector.java app/src/test/java/com/example/tlsdiagnostic/SctInspectorTest.java app/src/main/java/com/example/tlsdiagnostic/SctVerifier.java app/src/test/java/com/example/tlsdiagnostic/SctVerifierTest.java
           java -cp "$RUNNER_TEMP/sct-tests" com.example.tlsdiagnostic.SctInspectorTest
           java -cp "$RUNNER_TEMP/sct-tests" com.example.tlsdiagnostic.SctVerifierTest
+      - name: Test WebView URL scope on JVM
+        run: |
+          mkdir -p "$RUNNER_TEMP/webview-tests"
+          javac -d "$RUNNER_TEMP/webview-tests" app/src/main/java/com/example/tlsdiagnostic/LabUrlPolicy.java app/src/test/java/com/example/tlsdiagnostic/LabUrlPolicyTest.java
+          java -cp "$RUNNER_TEMP/webview-tests" com.example.tlsdiagnostic.LabUrlPolicyTest
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -68,7 +73,7 @@ jobs:
           delays=(30 90 180)
           for attempt in 1 2 3 4; do
             log="$RUNNER_TEMP/gradle-build-$attempt.log"
-            if gradle --no-daemon --stacktrace :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug :app:assembleOkhttp37Debug 2>&1 | tee "$log"; then
+            if gradle --no-daemon --stacktrace :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug :app:assembleOkhttp37Debug :app:assembleWebview37Debug 2>&1 | tee "$log"; then
               exit 0
             else
               result=$?
@@ -84,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for flavor in api36 api37 debugCa okhttp37; do
+          for flavor in api36 api37 debugCa okhttp37 webview37; do
             expected=37
             if [[ "$flavor" == api36 ]]; then expected=36; fi
             mapfile -t apks < <(find "app/build/outputs/apk/$flavor/debug" -name '*.apk' -type f)

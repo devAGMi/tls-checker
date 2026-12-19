@@ -1,6 +1,6 @@
 # TLS Diagnostic — Android 16/17
 
-Proyecto independiente, sin root ni cambios del almacén del sistema. Usa HttpsURLConnection (A/B/C) u OkHttp (D) con la validación TLS predeterminada. Solo para servidores HTTPS de prueba propios o autorizados, sin credenciales. No sigue redirecciones, no lee el cuerpo de la respuesta y no instala certificados. Las cuatro variantes son aplicaciones independientes.
+Proyecto independiente, sin root ni cambios del almacén del sistema. Usa HttpsURLConnection (A/B/C), OkHttp (D) o Android WebView (E), con las políticas predeterminadas correspondientes salvo el control DebugCA. Solo para servidores HTTPS de prueba propios o autorizados, sin credenciales. No sigue redirecciones, no lee el cuerpo de la respuesta y no instala certificados. Las cinco variantes son aplicaciones independientes.
 
 | Variante | Paquete | targetSdk | Política |
 |---|---|---:|---|
@@ -8,6 +8,7 @@ Proyecto independiente, sin root ni cambios del almacén del sistema. Usa HttpsU
 | B | com.example.tlsdiagnostic.api37 | 37 | Predeterminada |
 | C | com.example.tlsdiagnostic.debugca | 37 | Predeterminada + CA de usuario en debug-overrides (solo compilación debug) |
 | D | com.example.tlsdiagnostic.okhttp37 | 37 | Predeterminada (OkHttp 5.3.2) |
+| E | com.example.tlsdiagnostic.webview37 | 37 | Predeterminada de WebView (Chromium) |
 
 C está diseñada como control de laboratorio, no para distribución. Confía en las CA instaladas como usuario exclusivamente dentro de esta aplicación de depuración; desinstálala al terminar. Ninguna variante desactiva la comprobación de nombre de host ni usa un TrustManager permisivo.
 
@@ -16,14 +17,14 @@ C está diseñada como control de laboratorio, no para distribución. Confía en
 Instalar Android Studio compatible con API 37 (Panda 3 o superior), SDK Platform 37, JDK 17 y Gradle 9.3.1. El proyecto usa AGP 9.1.1. No incluye el binario del Gradle Wrapper. Abrir la carpeta que contiene settings.gradle en Android Studio y seleccionar una distribución local Gradle 9.3.1 o instalar Gradle y ejecutar desde la raíz:
 
 ```
-gradle :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug :app:assembleOkhttp37Debug
+gradle :app:assembleApi36Debug :app:assembleApi37Debug :app:assembleDebugCaDebug :app:assembleOkhttp37Debug :app:assembleWebview37Debug
 ```
 
 Alternativamente, subir el contenido a un repositorio GitHub independiente y usar Actions > Build diagnostic APKs > Run workflow. Descargar el artifact tls-diagnostic-apks. No requiere credenciales adicionales. Los APK quedan en app/build/outputs/apk/<flavor>/debug/. No se ha compilado ni ejecutado este proyecto en el entorno de generación.
 
 ## Probar
 
-1. Mantener instalado el certificado de usuario para la variante C. No conceder root a las aplicaciones de prueba. Utilizar la misma red y servidor controlado en las cuatro variantes.
+1. Mantener instalado el certificado de usuario para la variante C. No conceder root a las aplicaciones de prueba. Utilizar la misma red y servidor controlado en las cinco variantes.
 2. En cada app introducir el fingerprint SHA-256 X.509 de la CA, sin modificar su contenido (se aceptan dos puntos). Pulsar Inspeccionar almacén y copiar informe.
 3. Usar una URL HTTPS de prueba sin credenciales, parámetros ni fragmento. Primero comprobar la conexión normal, después la configuración de laboratorio autorizada. Usar el mismo host no localhost para comparar CT; Android 17 tiene reglas especiales para localhost.
 4. Pulsar Inspeccionar y probar HTTPS. Copiar el informe o consultar `adb logcat -d -s TLS-Diagnostic:I`.
@@ -40,7 +41,7 @@ Referencia: https://developer.android.com/reference/android/security/NetworkSecu
 
 ## Acceso a red local (v1.2)
 
-Android 17 requiere el permiso de ejecución ACCESS_LOCAL_NETWORK para aplicaciones con targetSdk 37 que acceden directamente a la LAN. Las variantes B, C y D muestran un botón para solicitarlo voluntariamente; la variante A no lo solicita. Concede el permiso si vas a probar tu servidor local. El informe registra el estado del permiso, la selección del proxy y, si TLS se establece, si la conexión usa proxy. No se modifican la política CT, la validación de certificados ni el hostname verifier.
+Android 17 requiere el permiso de ejecución ACCESS_LOCAL_NETWORK para aplicaciones con targetSdk 37 que acceden directamente a la LAN. Las variantes B, C, D y E muestran un botón para solicitarlo voluntariamente; la variante A no lo solicita. Concede el permiso si vas a probar tu servidor local. El informe registra el estado del permiso, la selección del proxy y, si TLS se establece, si la conexión usa proxy. No se modifican la política CT, la validación de certificados ni el hostname verifier.
 
 Referencia: https://developer.android.com/privacy-and-security/local-network-permission
 
@@ -115,3 +116,24 @@ La variante D conserva la política predeterminada de API 37 y usa OkHttp sin Tr
 4. Control negativo opcional: retira temporalmente la asociación P12 solo para ese dominio, conserva SSL Proxying y comprueba el rechazo esperado en D. Restaura la asociación al terminar.
 
 Pruebas locales del exportador: `python -m unittest discover -s tools -v`. No generan evidencias CT utilizables ni usan claves reales. La compilación Android y la ejecución en el dispositivo deben confirmarse en CI y en el laboratorio respectivamente.
+
+
+## Diagnóstico WebView (v1.6)
+
+La compilación de v1.5 fue correcta tras añadir los reintentos limitados por HTTP 429 de Maven Central. El propietario confirmó que el exportador y las pruebas HTTPS del laboratorio (incluido OkHttp) resultaron válidos, con HTTP 200 y contenido `Local TLS CT lab OK` visible en Charles.
+
+La variante E utiliza una actividad independiente, `WebViewActivity`, que carga una única URL de laboratorio introducida por el usuario mediante el WebView estándar del sistema. No cambia la política de CT ni la confianza TLS, no continúa ante SSL errors y cancela autenticación HTTP y mTLS. JavaScript, cookies, almacenamiento DOM, acceso a archivos, imágenes de red, subrecursos y navegación adicional están deshabilitados o bloqueados por el cliente de diagnóstico. No es un navegador general.
+
+1. Instala el APK `app-webview37-debug.apk` y concede permiso de red local si es necesario.
+2. Con el proxy desactivado, introduce la URL HTTPS del laboratorio y pulsa Abrir HTTPS. Comprueba que se muestra el contenido esperado y que el informe enumera el proveedor WebView, el certificado hoja y sus SCT.
+3. Cierra completamente la aplicación y repite con Charles y el P12 previamente validado, con SSL Proxying limitado al dominio de prueba. Comprueba el mismo SHA-256 de hoja, SCT presentes, y el HTTP 200 y el texto de respuesta en Charles.
+4. Control opcional: retira temporalmente la asociación del P12 del mismo dominio, cierra completamente la app y repite. Si WebView rechaza el certificado, registrará el error sin continuar. Si lo acepta, registra la huella real y el resultado sin inferir que la política de WebView es idéntica a la de HttpsURLConnection. Restaura la configuración original al finalizar.
+
+WebView expone mediante API pública el certificado X.509 de la página principal, no la cadena de emisores completa. Por eso E inspecciona metadatos SCT pero no verifica sus firmas independientemente (usar A/D o el exportador para ello). La política CT de NetworkSecurityPolicy y el ProxySelector de Java se muestran solo como contexto; no demuestran la política CT interna ni la ruta real de Chromium. `WEBVIEW PAGE FINISHED` no equivale a un código HTTP 200: WebViewClient comunica errores HTTP >=400, no el estado de todas las respuestas exitosas. Confirmar el HTTP 200 y el contenido en Charles. No hay capturas de tráfico de apps ajenas ni cambios en el dispositivo.
+
+Pruebas JVM de alcance de URL: `LabUrlPolicyTest` (11 comprobaciones), en el workflow junto a las pruebas del exportador y SCT. Compilación del nuevo APK y ejecución en dispositivo pendientes de CI y laboratorio.
+
+Referencias:
+- https://developer.android.com/reference/android/webkit/WebViewClient
+- https://developer.android.com/reference/android/webkit/WebView
+- https://developer.android.com/reference/android/net/http/SslCertificate
