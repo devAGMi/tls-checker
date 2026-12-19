@@ -137,3 +137,19 @@ Referencias:
 - https://developer.android.com/reference/android/webkit/WebViewClient
 - https://developer.android.com/reference/android/webkit/WebView
 - https://developer.android.com/reference/android/net/http/SslCertificate
+
+### Resultados reportados el 19 de diciembre de 2026
+
+La compilación CI de v1.6 finalizó correctamente y el propietario ejecutó los tres controles en Android 17 / SDK 37, WebView `com.android.webview` 156.0.8078.47.
+
+| Configuración | Resultado | Evidencia de la hoja |
+|---|---|---|
+| Directa | Página HTTPS visible con la respuesta esperada | Let's Encrypt YR2, 2 SCT |
+| Charles + P12 del dominio de prueba | Página HTTPS visible con la misma respuesta | Huella SHA-256 exacta y 2 SCT idénticos en metadatos a la conexión directa |
+| Charles sin P12 personalizado | Rechazo de SSL (`primary=3`, `SSL_UNTRUSTED`) | No inspeccionada, como corresponde a una conexión no autenticada |
+
+La API de política de plataforma indicó CT requerida en los tres casos. Este resultado no demuestra por sí solo que Chromium use idéntica política CT ni que CT sea el motivo exacto del rechazo: `SSL_UNTRUSTED` es un error genérico de confianza. El selector Java indicó DIRECT y luego HTTP; no es una observación independiente de la ruta de Chromium. En este ensayo se confirmó visualmente la respuesta del laboratorio en ambas pruebas exitosas, no se aportó una captura del código HTTP de WebView.
+
+Queda confirmada la interoperabilidad en el dominio propio con HttpsURLConnection, OkHttp y WebView. Esto no implica compatibilidad genérica con dominios ajenos ni con emisión dinámica de certificados por Charles.
+
+Referencia para código 3: https://developer.android.com/reference/android/net/http/SslError#SSL_UNTRUSTED
